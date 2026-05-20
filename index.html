@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prometheus Enablement | Elastic</title>
+    <link rel="stylesheet" href="css/styles.css?v=13">
+</head>
+<body>
+    <nav id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <img src="img/elastic-logo.png" alt="Elastic" width="28" height="28">
+                <span>Prom/Elastic Cheat Sheet</span>
+                <!-- Official Prometheus logo (torch) -->
+                <img src="img/prom-logo.png" alt="Prometheus" width="26" height="26" style="flex-shrink:0">
+            </div>
+            <button id="presentBtn" class="present-btn" title="Enter presentation mode">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><rect x="1" y="3" width="14" height="10" rx="1.5"/><polyline points="6,7 10,10 6,13" fill="currentColor" stroke="none"/></svg>
+                <span>Present</span>
+            </button>
+        </div>
+        <ul class="nav-links">
+            <li class="nav-section">
+                <span class="section-title">Intro to Prometheus World</span>
+                <ul>
+                    <li><a href="#introduction" class="nav-link active">Introduction</a></li>
+                    <li><a href="#terminology" class="nav-link">Terminology</a></li>
+                    <li><a href="#deployment-modes" class="nav-link">Deployment Modes</a></li>
+                    <li><a href="#ingest-patterns" class="nav-link">Ingest Patterns</a></li>
+                    <li><a href="#ecosystem" class="nav-link">The Ecosystem</a></li>
+                </ul>
+            </li>
+            <li class="nav-section">
+                <span class="section-title">Elastic &amp; Prometheus</span>
+                <ul>
+                    <li><a href="#remote-write" class="nav-link">Remote Write to Elastic</a></li>
+                    <li><a href="#promql-support" class="nav-link">PromQL Support</a></li>
+                    <li><a href="#migration-plan" class="nav-link">Migration Plan</a></li>
+                </ul>
+            </li>
+            <li class="nav-section">
+                <span class="section-title">Sizing</span>
+                <ul>
+                    <li><a href="#how-to-size" class="nav-link">How to Size</a></li>
+                    <li><a href="#calculator" class="nav-link">Calculator</a></li>
+                </ul>
+            </li>
+        </ul>
+        <div style="padding:0.75rem 1.25rem;font-size:0.75rem;color:#8c8fa6;border-top:1px solid var(--border);margin-top:auto;">
+            <a href="mailto:cyril.amsellem@elastic.co" style="color:inherit;text-decoration:none;">cyril.amsellem@elastic.co</a>
+        </div>
+    </nav>
+
+    <main id="content">
+        <!-- SECTION: Introduction -->
+        <section id="introduction" class="section">
+            <div class="section-header">
+                <h1>Introduction to Prometheus</h1>
+                <p class="subtitle">Understanding the most popular open-source monitoring and alerting toolkit</p>
+            </div>
+
+            <div class="card">
+                <h2>What is Prometheus?</h2>
+                <p>Prometheus is an open-source systems monitoring and alerting toolkit originally built at SoundCloud in 2012. It joined the Cloud Native Computing Foundation (CNCF) in 2016 as the second hosted project (after Kubernetes) and has since become the de facto standard for metrics collection in cloud-native environments.</p>
+                <p>At its core, Prometheus collects and stores time series data &mdash; numerical measurements identified by a metric name and key/value label pairs, each associated with a timestamp.</p>
+            </div>
+
+            <div class="card">
+                <h2>Simplified Architecture</h2>
+                <p class="arch-hint">Click highlighted blocks to see their definition.</p>
+                <div class="diagram architecture-diagram">
+                    <div class="diagram-title">Prometheus Architecture Overview</div>
+                    <div class="arch-container">
+                        <div class="arch-col arch-targets">
+                            <div class="arch-label">Targets</div>
+                            <div class="arch-box target">Application<br><small>/metrics endpoint</small></div>
+                            <div class="arch-box target arch-clickable" data-arch-term="exporter">Exporter<br><small>(e.g. node_exporter)</small></div>
+                            <div class="arch-box target arch-clickable" data-arch-term="pushgateway">Pushgateway<br><small>(short-lived jobs)</small></div>
+                        </div>
+                        <div class="arch-arrow-col arch-side-arrows">
+                            <div class="arch-label" aria-hidden="true">&nbsp;</div>
+                            <div class="arch-arrow-row"><div class="arch-arrow">&larr; scrape</div></div>
+                            <div class="arch-arrow-row"><div class="arch-arrow">&larr; scrape</div></div>
+                            <div class="arch-arrow-row"><div class="arch-arrow">&larr; scrape</div></div>
+                        </div>
+                        <div class="arch-col arch-core">
+                            <div class="arch-label">Prometheus Server</div>
+                            <div class="arch-box core">
+                                <div>WAL</div>
+                                <div class="arch-divider"></div>
+                                <div>TSDB<br><small>(Time Series DB)</small></div>
+                                <div class="arch-divider"></div>
+                                <div>HTTP Server<br><small>(PromQL API)</small></div>
+                            </div>
+                        </div>
+                        <div class="arch-arrow-col arch-side-arrows">
+                            <div class="arch-label" aria-hidden="true">&nbsp;</div>
+                            <div class="arch-arrow-row"><div class="arch-arrow">query &rarr;</div></div>
+                            <div class="arch-arrow-row"><div class="arch-arrow">alert &rarr;</div></div>
+                            <div class="arch-arrow-row"><div class="arch-arrow">write &rarr;</div></div>
+                        </div>
+                        <div class="arch-col arch-consumers">
+                            <div class="arch-label">Consumers</div>
+                            <div class="arch-box consumer">Grafana<br><small>Dashboards</small></div>
+                            <div class="arch-box consumer arch-clickable" data-arch-term="alertmanager">Alertmanager<br><small>Notifications</small></div>
+                            <div class="arch-box consumer-elastic">Remote Storage<br><small>(e.g. Elastic)</small></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="arch-definition hidden" id="archDefinition"></div>
+            </div>
+
+            <div class="card">
+                <h2>Benefits &amp; Tradeoffs</h2>
+                <div class="two-col">
+                    <div class="benefits">
+                        <h3>&#10003; Benefits</h3>
+                        <ul>
+                            <li><strong>Pull-based model</strong> &mdash; Prometheus actively scrapes targets, making it easy to detect if a target is down and reducing the configuration burden on monitored services.</li>
+                            <li><strong>Powerful query language</strong> &mdash; PromQL allows flexible, real-time querying and aggregation of time series data.</li>
+                            <li><strong>Service discovery</strong> &mdash; Native integration with Kubernetes, Consul, EC2, and more for automatic target detection.</li>
+                            <li><strong>Standalone &amp; reliable</strong> &mdash; Each Prometheus server operates independently with local storage, meaning no external dependency for core functionality.</li>
+                            <li><strong>Ecosystem</strong> &mdash; Hundreds of exporters, client libraries for all major languages, and broad tooling support.</li>
+                        </ul>
+                    </div>
+                    <div class="tradeoffs">
+                        <h3>&#9888; Tradeoffs</h3>
+                        <ul>
+                            <li><strong>Not designed for long-term storage</strong> &mdash; Local TSDB is optimized for recent data (default 15-day retention). Long-term storage requires external solutions.</li>
+                            <li><strong>Single-node scalability limits</strong> &mdash; A single Prometheus instance has memory and disk constraints. Scaling horizontally requires federation or remote write.</li>
+                            <li><strong>Pull model limitations</strong> &mdash; Short-lived jobs and batch processes may complete before Prometheus scrapes them (mitigated by the Pushgateway).</li>
+                            <li><strong>No built-in clustering</strong> &mdash; High availability requires running duplicate instances; there is no native clustering or replication.</li>
+                            <li><strong>Operational overhead at scale</strong> &mdash; Managing many Prometheus instances, sharding, and federation adds complexity.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: Terminology -->
+        <section id="terminology" class="section">
+            <div class="section-header">
+                <h1>The Prometheus Metrics Terminology</h1>
+                <p class="subtitle">Understanding how Prometheus organizes and stores metrics data</p>
+            </div>
+
+            <div class="card terminology-visual-card">
+                <p class="term-instructions">Click any highlighted term on the chart to see its definition.</p>
+                <svg viewBox="0 0 860 360" class="term-svg" preserveAspectRatio="xMidYMid meet">
+                    <defs>
+                        <marker id="arrowLeft" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto">
+                            <path d="M9,0 L0,5 L9,10" fill="none" stroke="white" stroke-width="1.5"/>
+                        </marker>
+                        <marker id="arrowRight" markerWidth="10" markerHeight="10" refX="1" refY="5" orient="auto">
+                            <path d="M1,0 L10,5 L1,10" fill="none" stroke="white" stroke-width="1.5"/>
+                        </marker>
+                        <marker id="axisTip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+                            <path d="M0,0 L8,4 L0,8 Z" fill="white"/>
+                        </marker>
+                    </defs>
+
+                    <!-- Grid lines (horizontal) -->
+                    <line x1="90" y1="40" x2="820" y2="40" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+                    <line x1="90" y1="100" x2="820" y2="100" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+                    <line x1="90" y1="160" x2="820" y2="160" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+                    <line x1="90" y1="220" x2="820" y2="220" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+
+                    <!-- Y axis (origin → up, with tip) -->
+                    <line x1="90" y1="280" x2="90" y2="20" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" marker-end="url(#axisTip)"/>
+                    <!-- X axis (origin → right, with tip) -->
+                    <line x1="90" y1="280" x2="835" y2="280" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" marker-end="url(#axisTip)"/>
+
+                    <!-- Y axis ticks + labels -->
+                    <g font-family="Space Mono, monospace" font-size="11" fill="rgba(255,255,255,0.7)">
+                        <line x1="85" y1="40" x2="90" y2="40" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="80" y="44" text-anchor="end">80</text>
+                        <line x1="85" y1="100" x2="90" y2="100" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="80" y="104" text-anchor="end">60</text>
+                        <line x1="85" y1="160" x2="90" y2="160" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="80" y="164" text-anchor="end">40</text>
+                        <line x1="85" y1="220" x2="90" y2="220" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="80" y="224" text-anchor="end">20</text>
+                        <line x1="85" y1="280" x2="90" y2="280" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="80" y="284" text-anchor="end">0</text>
+                    </g>
+
+                    <!-- Y axis title (Speed) -->
+                    <text x="55" y="18" text-anchor="end" fill="rgba(255,255,255,0.9)" font-size="13" font-family="Inter, sans-serif" font-weight="700">Speed</text>
+                    <text x="55" y="30" text-anchor="end" fill="rgba(255,255,255,0.5)" font-size="10" font-family="Space Mono, monospace">(km/h)</text>
+
+                    <!-- X axis ticks + labels (every 15s) -->
+                    <g font-family="Space Mono, monospace" font-size="11" fill="rgba(255,255,255,0.7)">
+                        <line x1="200" y1="280" x2="200" y2="285" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="200" y="298" text-anchor="middle">0:15</text>
+                        <line x1="310" y1="280" x2="310" y2="285" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="310" y="298" text-anchor="middle">0:30</text>
+                        <line x1="420" y1="280" x2="420" y2="285" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="420" y="298" text-anchor="middle">0:45</text>
+                        <line x1="530" y1="280" x2="530" y2="285" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="530" y="298" text-anchor="middle">1:00</text>
+                        <line x1="640" y1="280" x2="640" y2="285" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="640" y="298" text-anchor="middle">1:15</text>
+                        <line x1="750" y1="280" x2="750" y2="285" stroke="rgba(255,255,255,0.5)"/>
+                        <text x="750" y="298" text-anchor="middle">1:30</text>
+                    </g>
+                    <text x="835" y="314" text-anchor="middle" fill="rgba(255,255,255,0.9)" font-size="13" font-family="Inter, sans-serif" font-weight="700">Time (s)</text>
+
+                    <!-- Line 1: plate=X48BG (yellow). Starts at y-axis at ~50 km/h. Sample speeds: 45,65,60,70,50,25 -->
+                    <polyline points="90,130 200,145 310,85 420,100 530,70 640,110 750,180" fill="none" stroke="#FEC514" stroke-width="2.5" stroke-linejoin="round"/>
+                    <!-- Line 2: plate=185ZY0 (coral). Starts at y-axis at ~25 km/h. Sample speeds: 30,50,55,45,35,50 -->
+                    <polyline points="90,205 200,190 310,130 420,115 530,145 640,175 750,130" fill="none" stroke="#FA744E" stroke-width="2.5" stroke-linejoin="round"/>
+
+                    <!-- Sample circles (yellow line) -->
+                    <circle cx="200" cy="145" r="5" fill="#FEC514"/>
+                    <circle cx="310" cy="85" r="5" fill="#FEC514"/>
+                    <circle cx="420" cy="100" r="5" fill="#FEC514"/>
+                    <circle cx="530" cy="70" r="5" fill="#FEC514"/>
+                    <circle cx="640" cy="110" r="5" fill="#FEC514"/>
+                    <circle cx="750" cy="180" r="5" fill="#FEC514"/>
+                    <!-- Sample circles (coral line) -->
+                    <circle cx="200" cy="190" r="5" fill="#FA744E"/>
+                    <circle cx="310" cy="130" r="5" fill="#FA744E"/>
+                    <circle cx="420" cy="115" r="5" fill="#FA744E"/>
+                    <circle cx="530" cy="145" r="5" fill="#FA744E"/>
+                    <circle cx="640" cy="175" r="5" fill="#FA744E"/>
+                    <circle cx="750" cy="130" r="5" fill="#FA744E"/>
+
+                    <!-- Label callout for yellow line — positioned on line between (530,70) and (640,110) -->
+                    <g>
+                        <rect x="545" y="78" width="80" height="20" rx="4" fill="#FEC514"/>
+                        <text x="585" y="92" text-anchor="middle" fill="#101C3F" font-size="10" font-family="Space Mono, monospace" font-weight="700">{plate=X48BG}</text>
+                    </g>
+
+                    <!-- Label callout for coral line — positioned on line between (530,145) and (640,175) with pink "label" badge -->
+                    <g>
+                        <rect x="537" y="148" width="90" height="20" rx="4" fill="#FA744E"/>
+                        <text x="582" y="162" text-anchor="middle" fill="white" font-size="10" font-family="Space Mono, monospace" font-weight="700">{plate=185ZY0}</text>
+                    </g>
+                    <!-- Pink "label" badge — below orange plate, same level as Time series -->
+                    <g class="term-clickable" data-term="label">
+                        <rect x="540" y="200" width="120" height="42" rx="4" fill="transparent"/>
+                        <line x1="600" y1="210" x2="582" y2="170" stroke="rgba(255,255,255,0.5)" stroke-width="1" stroke-dasharray="3,2"/>
+                        <rect x="560" y="212" width="80" height="22" rx="4" fill="#F04E98"/>
+                        <text x="600" y="227" text-anchor="middle" fill="white" font-size="11" font-family="Inter, sans-serif" font-weight="700">Label</text>
+                        <text class="term-info" x="641" y="217" text-anchor="middle" font-size="9" fill="rgba(255,255,255,0.85)">ⓘ</text>
+                    </g>
+
+                    <!-- Sample callout (points to yellow sample at 310,85) -->
+                    <g class="term-clickable" data-term="sample">
+                        <rect x="304" y="8" width="92" height="38" rx="4" fill="transparent"/>
+                        <line x1="350" y1="40" x2="312" y2="83" stroke="rgba(255,255,255,0.5)" stroke-width="1" stroke-dasharray="3,2"/>
+                        <rect x="315" y="18" width="70" height="20" rx="4" fill="#F04E98"/>
+                        <text x="350" y="32" text-anchor="middle" fill="white" font-size="10" font-family="Inter, sans-serif" font-weight="700">Sample</text>
+                        <text class="term-info" x="386" y="22" text-anchor="middle" font-size="9" fill="rgba(255,255,255,0.85)">ⓘ</text>
+                    </g>
+
+                    <!-- Time series callout (leader touches coral line segment between 420,115 and 530,145) -->
+                    <g class="term-clickable" data-term="timeseries">
+                        <rect x="424" y="200" width="120" height="42" rx="4" fill="transparent"/>
+                        <line x1="495" y1="210" x2="480" y2="128" stroke="rgba(255,255,255,0.5)" stroke-width="1" stroke-dasharray="3,2"/>
+                        <rect x="445" y="212" width="100" height="22" rx="4" fill="#F04E98"/>
+                        <text x="495" y="227" text-anchor="middle" fill="white" font-size="11" font-family="Inter, sans-serif" font-weight="700">Time series</text>
+                        <text class="term-info" x="546" y="217" text-anchor="middle" font-size="9" fill="rgba(255,255,255,0.85)">ⓘ</text>
+                    </g>
+
+                    <!-- Scrape interval indicator (between 0:30 at x=310 and 0:45 at x=420) -->
+                    <g class="term-clickable" data-term="scrape">
+                        <rect x="298" y="302" width="134" height="56" rx="4" fill="transparent"/>
+                        <!-- Vertical ticks from x-axis down to arrow -->
+                        <line x1="310" y1="286" x2="310" y2="320" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="2,2"/>
+                        <line x1="420" y1="286" x2="420" y2="320" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="2,2"/>
+                        <!-- Double-headed arrow -->
+                        <line x1="314" y1="320" x2="416" y2="320" stroke="white" stroke-width="1.5"/>
+                        <polygon points="314,316 304,320 314,324" fill="white"/>
+                        <polygon points="416,316 426,320 416,324" fill="white"/>
+                        <!-- Label -->
+                        <rect x="315" y="330" width="100" height="20" rx="4" fill="#F04E98"/>
+                        <text x="365" y="344" text-anchor="middle" fill="white" font-size="10" font-family="Inter, sans-serif" font-weight="700">Scrape interval</text>
+                        <text class="term-info" x="418" y="336" text-anchor="middle" font-size="9" fill="rgba(255,255,255,0.85)">ⓘ</text>
+                    </g>
+                </svg>
+
+            </div>
+
+            <div class="term-definition hidden" id="termDefinition"></div>
+        </section>
+
+        <!-- SECTION: Deployment Modes -->
+        <section id="deployment-modes" class="section">
+            <div class="section-header">
+                <h1>Deployment Modes</h1>
+                <p class="subtitle">How Prometheus can be deployed depending on scale and organizational needs</p>
+            </div>
+
+            <div class="deploy-modes-grid">
+                <div class="card">
+                    <h2>Single Binary Mode</h2>
+                    <p>The simplest deployment: a single Prometheus server instance that handles scraping, storage, querying, and alerting evaluation.</p>
+                    <div class="diagram">
+                        <div class="diagram-title">Single Binary Deployment</div>
+                        <div class="single-deploy">
+                            <div class="deploy-targets">
+                                <div class="arch-box target">Target A</div>
+                                <div class="arch-box target">Target B</div>
+                                <div class="arch-box target">Target C</div>
+                            </div>
+                            <div class="deploy-arrows">&uarr; scrape &uarr;</div>
+                            <div class="arch-box core single-prom">
+                                <strong>Prometheus Server</strong><br>
+                                <small>Single process, local disk</small>
+                            </div>
+                            <div class="deploy-arrows">&darr; query &darr;</div>
+                            <div class="deploy-consumers">
+                                <div class="arch-box consumer">Grafana</div>
+                                <div class="arch-box consumer">Alertmanager</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="info-box">
+                        <strong>Best for:</strong> Small to medium environments, up to ~10M active series. Teams just getting started with Prometheus or monitoring a single cluster.
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Federation Mode</h2>
+                    <p>Federation allows a Prometheus server to scrape selected time series from other Prometheus servers for hierarchical scaling.</p>
+                    <div class="diagram">
+                        <div class="diagram-title">Federation / Hierarchical Deployment</div>
+                        <div class="federation-deploy">
+                            <div class="fed-level fed-top">
+                                <div class="arch-box core fed-global">
+                                    <strong>Global Prometheus</strong><br>
+                                    <small>Aggregated view across all clusters</small>
+                                </div>
+                            </div>
+                            <div class="fed-arrows">
+                                <span>&uarr; /federate &uarr;</span>
+                            </div>
+                            <div class="fed-level fed-bottom">
+                                <div class="fed-cluster">
+                                    <div class="arch-box core">Prom<br><small>Cluster A</small></div>
+                                    <div class="fed-targets">
+                                        <div class="arch-box target small">T1</div>
+                                        <div class="arch-box target small">T2</div>
+                                        <div class="arch-box target small">T3</div>
+                                    </div>
+                                </div>
+                                <div class="fed-cluster">
+                                    <div class="arch-box core">Prom<br><small>Cluster B</small></div>
+                                    <div class="fed-targets">
+                                        <div class="arch-box target small">T4</div>
+                                        <div class="arch-box target small">T5</div>
+                                        <div class="arch-box target small">T6</div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                    <div class="info-box">
+                        <strong>Best for:</strong> Multi-cluster / multi-datacenter setups that need a global aggregated view while keeping per-cluster Prometheus instances.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: Ingest Patterns -->
+        <section id="ingest-patterns" class="section">
+            <div class="section-header">
+                <h1>Ingest Patterns</h1>
+                <p class="subtitle">Three ways to get metrics into Prometheus</p>
+            </div>
+
+            <div class="ingest-patterns-grid">
+                <div class="card pattern-card">
+                    <div class="pattern-header">
+                        <div class="pattern-number">1</div>
+                        <h2>Native Endpoint</h2>
+                    </div>
+                    <p>Many modern apps natively expose a <code>/metrics</code> endpoint. Prometheus scrapes it directly.</p>
+                    <div class="diagram">
+                        <div class="ingest-diagram-vertical">
+                            <div class="arch-box target">
+                                <strong>Application</strong><br>
+                                <small>Built-in /metrics</small><br>
+                                <code class="endpoint">/metrics</code>
+                            </div>
+                            <div class="vertical-arrow">
+                                <div class="v-arrow-line"></div>
+                                <div class="arrow-label"><strong>scrape</strong> &middot; HTTP GET /metrics</div>
+                            </div>
+                            <div class="arch-box core">
+                                <strong>Prometheus</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="example-box">
+                        <strong>Examples:</strong> Kubernetes API server, etcd, CoreDNS, Envoy, Istio, Spring Boot Actuator, Go apps.
+                    </div>
+                </div>
+
+                <div class="card pattern-card">
+                    <div class="pattern-header">
+                        <div class="pattern-number">2</div>
+                        <h2>Using an Exporter</h2>
+                    </div>
+                    <p>For systems without native Prometheus support, an <strong>exporter</strong> translates metrics into Prometheus format.</p>
+                    <div class="diagram">
+                        <div class="ingest-diagram-vertical">
+                            <div class="arch-box no-prom">
+                                <strong>System</strong><br>
+                                <small>No /metrics Endpoint</small><br>
+                                <small class="dim">(MySQL, Redis...)</small>
+                            </div>
+                            <div class="vertical-arrow">
+                                <div class="v-arrow-line"></div>
+                                <div class="arrow-label">native protocol</div>
+                            </div>
+                            <div class="arch-box exporter">
+                                <strong>Exporter</strong><br>
+                                <small>Translates to Prom format</small><br>
+                                <code class="endpoint">/metrics</code>
+                            </div>
+                            <div class="vertical-arrow">
+                                <div class="v-arrow-line"></div>
+                                <div class="arrow-label"><strong>scrape</strong> &middot; HTTP GET /metrics</div>
+                            </div>
+                            <div class="arch-box core">
+                                <strong>Prometheus</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="example-box">
+                        <strong>Popular:</strong> <code>node_exporter</code>, <code>mysqld_exporter</code>, <code>redis_exporter</code>, <code>blackbox_exporter</code>
+                    </div>
+                </div>
+
+                <div class="card pattern-card">
+                    <div class="pattern-header">
+                        <div class="pattern-number">3</div>
+                        <h2>Custom Instrumentation</h2>
+                    </div>
+                    <p>Instrument your code with a Prometheus client library for custom business metrics.</p>
+                    <div class="diagram">
+                        <div class="ingest-diagram-vertical">
+                            <div class="arch-box instrumented">
+                                <strong>Your Application</strong><br>
+                                <small>Instrumented with client lib</small>
+                                <div class="code-snippet">
+                                    <code>counter.inc()</code>
+                                </div>
+                            </div>
+                            <div class="vertical-arrow">
+                                <div class="v-arrow-line dashed"></div>
+                                <div class="arrow-label">library exposes</div>
+                            </div>
+                            <div class="arch-box target">
+                                <code class="endpoint">/metrics</code><br>
+                                <small>Auto-generated</small>
+                            </div>
+                            <div class="vertical-arrow">
+                                <div class="v-arrow-line"></div>
+                                <div class="arrow-label"><strong>scrape</strong> &middot; HTTP GET /metrics</div>
+                            </div>
+                            <div class="arch-box core">
+                                <strong>Prometheus</strong>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="example-box">
+                        <strong>Libraries:</strong>
+                        <div class="lang-tags">
+                            <span class="lang-tag">Go</span>
+                            <span class="lang-tag">Java</span>
+                            <span class="lang-tag">Python</span>
+                            <span class="lang-tag">Ruby</span>
+                            <span class="lang-tag">.NET</span>
+                            <span class="lang-tag">Node.js</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: Ecosystem -->
+        <section id="ecosystem" class="section">
+            <div class="section-header">
+                <h1>The Ecosystem</h1>
+                <p class="subtitle">Prometheus-compatible systems built to address its scalability and operational limitations</p>
+            </div>
+
+            <div class="card">
+                <h2>Why Did These Projects Emerge?</h2>
+                <p>While Prometheus excels as a single-node monitoring tool, organizations running it at scale consistently hit the same pain points. Several projects emerged to solve these problems while staying compatible with the Prometheus ecosystem.</p>
+                <div class="reasons-grid reasons-grid-4">
+                    <div class="reason">
+                        <div class="reason-icon reason-icon--blue">
+                            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <ellipse cx="24" cy="10" rx="13" ry="4"/>
+                                <path d="M11 10 v8 c0 2.2 5.8 4 13 4 s13-1.8 13-4 v-8"/>
+                                <path d="M11 18 v8 c0 2.2 5.8 4 13 4 s13-1.8 13-4 v-8"/>
+                                <path d="M11 26 v8 c0 2.2 5.8 4 13 4 s13-1.8 13-4 v-8"/>
+                            </svg>
+                        </div>
+                        <h4>Long-term Storage</h4>
+                        <p>Prometheus's local TSDB has limited retention. Organizations need months or years of metrics history for capacity planning and SLA reporting.</p>
+                    </div>
+                    <div class="reason">
+                        <div class="reason-icon reason-icon--teal">
+                            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="4" y="18" width="10" height="12" rx="1.5"/>
+                                <rect x="19" y="18" width="10" height="12" rx="1.5"/>
+                                <rect x="34" y="18" width="10" height="12" rx="1.5"/>
+                                <path d="M14 24 h5 M29 24 h5"/>
+                                <path d="M9 14 v-4 M24 14 v-4 M39 14 v-4"/>
+                                <path d="M9 34 v4 M24 34 v4 M39 34 v4"/>
+                            </svg>
+                        </div>
+                        <h4>Horizontal Scaling</h4>
+                        <p>A single Prometheus instance can't handle tens of millions of active series. These projects provide sharding, replication, and distributed queries.</p>
+                    </div>
+                    <div class="reason">
+                        <div class="reason-icon reason-icon--pink">
+                            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="24" cy="24" r="16"/>
+                                <path d="M8 24 h32"/>
+                                <ellipse cx="24" cy="24" rx="8" ry="16"/>
+                                <path d="M11 14 c8 4 18 4 26 0"/>
+                                <path d="M11 34 c8 -4 18 -4 26 0"/>
+                            </svg>
+                        </div>
+                        <h4>Global View</h4>
+                        <p>Organizations with multiple clusters need a single pane of glass. Federation has limitations; these systems provide true cross-cluster querying.</p>
+                    </div>
+                    <div class="reason">
+                        <div class="reason-icon reason-icon--yellow">
+                            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="17" r="4"/>
+                                <path d="M4 36 c0-4.5 3.6-8 8-8 s8 3.5 8 8"/>
+                                <circle cx="36" cy="17" r="4"/>
+                                <path d="M28 36 c0-4.5 3.6-8 8-8 s8 3.5 8 8"/>
+                                <circle cx="24" cy="13" r="5"/>
+                                <path d="M14 36 c0-5.5 4.5-10 10-10 s10 4.5 10 10"/>
+                            </svg>
+                        </div>
+                        <h4>Multi-tenancy</h4>
+                        <p>Platform teams need to serve metrics to multiple teams with isolation, quotas, and access control. Native Prometheus has no concept of tenants.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="ecosystem-grid">
+                <div class="eco-card">
+                    <div class="eco-header thanos">
+                        <h3>Thanos</h3>
+                        <span class="eco-badge">Apache 2.0</span>
+                    </div>
+                    <p><strong>What it does:</strong> Extends Prometheus with a sidecar that uploads TSDB blocks to object storage (S3, GCS, Azure Blob). A query component provides a unified global view across all Prometheus instances.</p>
+                    <p><strong>Why people use it:</strong> Unlimited retention via cheap object storage, global querying across clusters, downsampling for efficient historical queries, and seamless HA deduplication.</p>
+                    <div class="eco-arch">Sidecar &rarr; Object Storage &rarr; Store Gateway &rarr; Query</div>
+                </div>
+
+                <div class="eco-card">
+                    <div class="eco-header mimir">
+                        <h3>Grafana Mimir</h3>
+                        <span class="eco-badge">Apache 3.0</span>
+                    </div>
+                    <p><strong>What it does:</strong> The successor to Cortex, rebuilt by Grafana Labs. It provides a horizontally scalable, multi-tenant Prometheus backend with significant performance and operational improvements.</p>
+                    <p><strong>Why people use it:</strong> Faster queries, simpler operations, native support for out-of-order samples, split-and-merge compactor, and better resource efficiency. Powers Grafana Cloud.</p>
+                    <div class="eco-arch">Remote Write &rarr; Mimir Cluster &rarr; Object Storage</div>
+                </div>
+
+                <div class="eco-card">
+                    <div class="eco-header victoria">
+                        <h3>VictoriaMetrics</h3>
+                        <span class="eco-badge">Apache 2.0</span>
+                    </div>
+                    <p><strong>What it does:</strong> A fast, cost-effective, and scalable time series database that is Prometheus-compatible. Available as a single-node binary or a distributed cluster.</p>
+                    <p><strong>Why people use it:</strong> Dramatically lower resource usage compared to Prometheus, excellent compression, simple operations, supports multiple protocols, and offers both single-node and cluster modes.</p>
+                    <div class="eco-arch">Remote Write / Scrape &rarr; VM Single or VM Cluster</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: Remote Write to Elastic -->
+        <section id="remote-write" class="section">
+            <div class="section-header">
+                <h1>Remote Write to Elastic</h1>
+                <p class="subtitle">Send native Prometheus metrics directly to Elasticsearch</p>
+            </div>
+
+            <div class="card">
+                <h2>How It Works</h2>
+                <p>Elastic provides a native <strong>Prometheus remote write</strong> endpoint, allowing any Prometheus-compatible agent to send metrics directly to Elasticsearch. This means you can leverage your existing Prometheus setup while gaining Elastic's long-term storage, search capabilities, and unified observability.</p>
+                <div class="diagram">
+                    <div class="diagram-title">Prometheus Remote Write to Elastic</div>
+                    <div class="remote-write-diagram">
+                        <div class="rw-source">
+                            <div class="arch-box core">
+                                <strong>Prometheus Server</strong><br>
+                                <small>or Prometheus Agent</small>
+                            </div>
+                        </div>
+                        <div class="rw-arrow">
+                            <div class="arrow-line thick"></div>
+                            <div class="arrow-label">remote_write<br><small>Protobuf over HTTP</small></div>
+                        </div>
+                        <div class="rw-dest">
+                            <div class="arch-box elastic-box">
+                                <strong>Elasticsearch</strong><br>
+                                <small>Remote Write Endpoint</small><br>
+                                <small class="dim">TSDS-backed index</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Prometheus Agent Mode</h2>
+                <p>For sending metrics to Elastic, Prometheus can run in <strong>Agent mode</strong> &mdash; a lightweight mode optimized for remote writing. In this mode, Prometheus:</p>
+                <ul>
+                    <li>Scrapes targets as usual</li>
+                    <li>Does <strong>not</strong> store data locally in a full TSDB</li>
+                    <li>Uses a WAL (Write-Ahead Log) to buffer and forward all scraped data via remote write</li>
+                    <li>Uses significantly less memory and disk than a full Prometheus server</li>
+                </ul>
+                <div class="config-block">
+                    <div class="config-title">prometheus.yml (Agent Mode)</div>
+<pre><code># Start Prometheus with: prometheus --enable-feature=agent
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: 'my-application'
+    static_configs:
+      - targets: ['app:9090']
+
+remote_write:
+  - url: 'https://&lt;your-elastic-cloud-id&gt;.es.io/_prometheus/remote_write'
+    basic_auth:
+      username: 'elastic'
+      password: '&lt;your-password&gt;'</code></pre>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Key Benefits of Using Elastic as Remote Storage</h2>
+                <div class="benefits-grid">
+                    <div class="benefit-item">
+                        <h4>&#9989; Unified Observability</h4>
+                        <p>Metrics alongside logs, traces, and security events in a single platform. Correlate across signals without context-switching.</p>
+                    </div>
+                    <div class="benefit-item">
+                        <h4>&#9989; Scalable Long-term Storage</h4>
+                        <p>Time Series Data Streams (TSDS) with efficient compression. Store months or years of metrics data cost-effectively.</p>
+                    </div>
+                    <div class="benefit-item">
+                        <h4>&#9989; No Separate Backend</h4>
+                        <p>Eliminate the need to run Thanos, Cortex, or Mimir. Reduce operational overhead by consolidating into Elastic.</p>
+                    </div>
+                    <div class="benefit-item">
+                        <h4>&#9989; Elastic Search Power</h4>
+                        <p>Full-text search, aggregations, and machine learning on your metrics data. Capabilities that go beyond what PromQL offers.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: PromQL Support -->
+        <section id="promql-support" class="section">
+            <div class="section-header">
+                <h1>PromQL Support in Elastic</h1>
+                <p class="subtitle">Query your Prometheus metrics in Elastic using the language you already know</p>
+            </div>
+
+            <div class="promql-grid">
+                <div class="card">
+                    <h2>In Kibana via ES|QL</h2>
+                    <p>Kibana's query language <strong>ES|QL</strong> includes a dedicated <code>PROMQL</code> source command. It lets you execute a PromQL expression natively inside an ES|QL pipeline &mdash; combining the familiar Prometheus query syntax with ES|QL's piped transformations, joins, and Lens visualizations.</p>
+                    <div class="config-block">
+                        <div class="config-title">Example: PromQL inside ES|QL</div>
+<pre><code># Run a PromQL query, then post-process with ES|QL
+PROMQL """
+  rate(http_requests_total{job="api-server"}[5m])
+"""
+| WHERE instance LIKE "prod-*"
+| STATS avg_rate = AVG(value) BY instance
+| SORT avg_rate DESC
+| LIMIT 10</code></pre>
+                    </div>
+                    <ul class="promql-bullets">
+                        <li>Pipe a PromQL result into ES|QL stats, joins, and enrichments</li>
+                        <li>Visualize the output in Kibana Lens and dashboards without rewriting queries</li>
+                        <li>Reference: <a href="https://www.elastic.co/docs/reference/query-languages/esql/commands/promql" target="_blank" rel="noopener">ES|QL <code>PROMQL</code> command</a></li>
+                    </ul>
+                </div>
+
+                <div class="card">
+                    <h2>In 3rd party using Prometheus Query endpoints</h2>
+                    <p>Elasticsearch also exposes a <strong>Prometheus-compatible query API</strong> at <code>_prometheus/api/v1/*</code>. Any tool that speaks PromQL can use Elastic as a drop-in metrics backend.</p>
+                    <ul class="promql-bullets">
+                        <li><strong>Grafana</strong> &mdash; Point your existing Prometheus datasource at Elastic; dashboards keep working unchanged</li>
+                        <li><strong>Alerting rules</strong> &mdash; Existing PromQL alerts can be evaluated against Elastic or by a lightweight Prometheus reading from Elastic via remote read</li>
+                        <li><strong>Custom tools / scripts</strong> &mdash; The REST API is identical to Prometheus &mdash; no client changes needed</li>
+                    </ul>
+                    <div class="config-block">
+                        <div class="config-title">Example queries against the Prometheus-compatible API</div>
+<pre><code># Instant query
+GET _prometheus/api/v1/query
+{
+  "query": "rate(http_requests_total{job='api-server'}[5m])"
+}
+
+# Range query
+GET _prometheus/api/v1/query_range
+{
+  "query": "avg(node_cpu_seconds_total{mode='idle'}) by (instance)",
+  "start": "2026-01-01T00:00:00Z",
+  "end":   "2026-01-02T00:00:00Z",
+  "step":  "60s"
+}</code></pre>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card card-warning">
+                <h2><span class="warning-icon">&#9888;</span> Limitations</h2>
+                <p>PromQL on Elastic is broadly compatible, but a few caveats are worth knowing today:</p>
+                <ul class="limitations-list">
+                    <li><strong>Subset of functions</strong> &mdash; A small number of advanced PromQL functions and operators (e.g. some experimental <code>@</code> modifiers, certain <code>histogram_quantile</code> edge cases) aren't yet fully supported.</li>
+                    <li><strong>Recording &amp; alerting rules</strong> &mdash; Native Prometheus recording rules don't run inside Elastic. Either keep a lightweight Prometheus alongside, or migrate them to Elastic alerting / transforms.</li>
+                    <li><strong>Exemplars &amp; native histograms</strong> &mdash; Support is evolving; check the docs for your Elastic version before relying on these.</li>
+                    <li><strong>Remote read</strong> &mdash; Prometheus <code>remote_read</code> against Elastic exists but is best suited to historical lookups, not as a hot query path.</li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- SECTION: Migration Plan -->
+        <section id="migration-plan" class="section">
+            <div class="section-header">
+                <h1>Simplified Migration Plan</h1>
+                <p class="subtitle">Three steps to start using Elastic as your Prometheus metrics backend</p>
+            </div>
+
+            <div class="migration-steps">
+                <div class="card migration-step">
+                    <div class="pattern-header">
+                        <div class="pattern-number">1</div>
+                        <h2>Update <code>remote_write</code></h2>
+                    </div>
+                    <p>Add Elastic as a target in your Prometheus <code>remote_write</code> config. Prometheus supports <strong>multiple <code>remote_write</code> blocks</strong>, so you can fan out to Elastic and your existing backend simultaneously &mdash; perfect for a safe, side-by-side rollout.</p>
+                    <div class="config-block">
+                        <div class="config-title">prometheus.yml</div>
+<pre><code>remote_write:
+  # Existing Prometheus instance — kept during migration
+  - url: 'https://mimir.internal/api/v1/push'
+
+  # New: Elastic Prometheus remote_write endpoint
+  - url: 'https://&lt;your-cluster&gt;.es.io/_prometheus/remote_write'
+    authorization:
+      type: ApiKey
+      credentials: '&lt;ELASTIC_API_KEY&gt;'
+    write_relabel_configs:
+      - source_labels: [__name__]
+        regex: '.+'
+        action: keep</code></pre>
+                    </div>
+                    <div class="info-box">
+                        <strong>Tip:</strong> Run both endpoints in parallel for a few days and compare query results before cutting over.
+                    </div>
+                </div>
+
+                <div class="card migration-step">
+                    <div class="pattern-header">
+                        <div class="pattern-number">2</div>
+                        <h2>Repoint your data source</h2>
+                    </div>
+                    <p>Update the URL of your existing <strong>Grafana Prometheus datasource</strong> to point at the Elastic Prometheus-compatible endpoint. No dashboard changes required &mdash; all existing PromQL queries keep working.</p>
+                    <figure class="zoomable-figure" data-zoom-title="Grafana datasource &mdash; Elastic Prometheus endpoint">
+                        <svg viewBox="0 0 600 360" class="datasource-mock" role="img" aria-label="Grafana datasource configuration mockup">
+                            <rect x="0" y="0" width="600" height="360" rx="10" fill="#0f1727"/>
+                            <rect x="0" y="0" width="600" height="44" fill="#181f33"/>
+                            <circle cx="20" cy="22" r="6" fill="#F04E98"/>
+                            <text x="36" y="27" fill="#fff" font-family="Inter, sans-serif" font-size="13" font-weight="700">Grafana &middot; Data sources &middot; Prometheus</text>
+                            <text x="24" y="78" fill="#9aa4bb" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.5">NAME</text>
+                            <rect x="24" y="86" width="552" height="32" rx="4" fill="#1b2438" stroke="#2c3854"/>
+                            <text x="36" y="106" fill="#dbe1f0" font-family="Space Mono, monospace" font-size="12">prometheus-elastic</text>
+                            <text x="24" y="148" fill="#9aa4bb" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.5">HTTP URL</text>
+                            <rect x="24" y="156" width="552" height="32" rx="4" fill="#1b2438" stroke="#0B64DD" stroke-width="2"/>
+                            <text x="36" y="176" fill="#45A8FF" font-family="Space Mono, monospace" font-size="12">https://&lt;your-cluster&gt;.es.io/_prometheus</text>
+                            <text x="24" y="218" fill="#9aa4bb" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.5">AUTH</text>
+                            <rect x="24" y="226" width="270" height="32" rx="4" fill="#1b2438" stroke="#2c3854"/>
+                            <text x="36" y="246" fill="#dbe1f0" font-family="Space Mono, monospace" font-size="12">Authorization: ApiKey ****</text>
+                            <rect x="304" y="226" width="272" height="32" rx="4" fill="#1b2438" stroke="#2c3854"/>
+                            <text x="316" y="246" fill="#dbe1f0" font-family="Space Mono, monospace" font-size="12">Skip TLS verify: off</text>
+                            <rect x="24" y="294" width="120" height="34" rx="6" fill="#02BCB7"/>
+                            <text x="84" y="316" text-anchor="middle" fill="#101C3F" font-family="Inter, sans-serif" font-size="13" font-weight="700">Save &amp; test</text>
+                            <text x="160" y="316" fill="#48EFCF" font-family="Inter, sans-serif" font-size="12" font-weight="600">&#10003; Data source is working</text>
+                        </svg>
+                        <figcaption class="zoom-hint">Click to zoom</figcaption>
+                    </figure>
+                </div>
+
+                <div class="card migration-step">
+                    <div class="pattern-header">
+                        <div class="pattern-number">3</div>
+                        <h2>Build with Kibana + ES|QL</h2>
+                    </div>
+                    <p>This is the long-term step. Once data is flowing into Elastic, teams can start building new dashboards and explorations directly in <strong>Kibana</strong>, using <strong>ES|QL</strong> (with the <code>PROMQL</code> command for compatibility) and <strong>Lens</strong>.</p>
+                    <ul class="promql-bullets">
+                        <li><strong>Keep what works</strong> &mdash; existing Grafana + PromQL dashboards continue running unchanged</li>
+                        <li><strong>Mix metrics with logs &amp; traces</strong> &mdash; ES|QL queries can span all signal types in one pipeline</li>
+                        <li><strong>Lens for non-PromQL users</strong> &mdash; drag-and-drop visualizations over the same metrics data</li>
+                        <li><strong>Higher cardinality, longer retention</strong> &mdash; ask questions that were previously too expensive on Prometheus</li>
+                    </ul>
+                    <div class="info-box">
+                        <strong>Outcome:</strong> A unified observability surface where Prometheus, logs, and traces all live in one place, with no forced migration of existing tooling.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: How to Size -->
+        <section id="how-to-size" class="section">
+            <div class="section-header">
+                <h1>How to Size</h1>
+                <p class="subtitle">Estimate your monthly Remote Write volume before migrating to Elastic</p>
+            </div>
+
+            <div class="card">
+                <h2>What Are We Measuring?</h2>
+                <p>Before migrating to Elastic, you need to estimate how much data your Prometheus setup will send via Remote Write per month. The right method depends on whether Remote Write is already enabled.</p>
+                <div class="two-col">
+                    <div class="metric-highlight">
+                        <div class="metric-value">bytes/sec</div>
+                        <p>The actual or estimated data rate going to remote storage after compression and batching.</p>
+                    </div>
+                    <div class="metric-highlight">
+                        <div class="metric-value">GB / TB /month</div>
+                        <p>The monthly storage and network volume — the key number for capacity planning and cost estimation.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sizing-options-grid">
+                <div class="card">
+                    <div class="sizing-option-header">
+                        <h2>Option 1 &mdash; Direct Measurement</h2>
+                        <span class="sizing-badge badge-accurate">Accurate</span>
+                    </div>
+                    <p class="sizing-prereq"><strong>Requires:</strong> Remote Write already enabled</p>
+                    <p>Use the native metric that measures the actual bytes sent to remote storage after compression and batching.</p>
+
+                    <div class="config-block">
+                        <div class="config-title">Step 1 — bytes/sec to remote storage</div>
+<pre><code>rate(prometheus_remote_storage_bytes_total[5m])</code></pre>
+                    </div>
+
+                    <div class="config-block">
+                        <div class="config-title">Step 2 — Estimate monthly volume (GB/month)</div>
+<pre><code>rate(prometheus_remote_storage_bytes_total[5m])
+  * 86400   # seconds/day
+  * 30      # days/month
+  / 1024 / 1024 / 1024</code></pre>
+                    </div>
+
+                    <div class="info-box">
+                        <strong>Why it's accurate:</strong> measures actual protobuf payload size, compression efficiency, label overhead, batching behaviour, and metadata traffic.
+                    </div>
+
+                    <div class="sizing-example">
+                        <span class="sizing-example-label">Example</span>
+                        <p>If the metric returns <strong>5,000,000 bytes/sec</strong>:</p>
+                        <p class="sizing-result">5M × 86400 × 30 ≈ <strong>12.9 TB/month</strong></p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="sizing-option-header">
+                        <h2>Option 2 &mdash; Ingestion Rate Estimation</h2>
+                        <span class="sizing-badge badge-estimate">Estimate</span>
+                    </div>
+                    <p class="sizing-prereq"><strong>Requires:</strong> Remote Write not yet enabled</p>
+                    <p>Estimate future traffic from the ingestion rate using an average bytes-per-sample multiplier.</p>
+
+                    <div class="config-block">
+                        <div class="config-title">Step 1 — Get ingestion rate (samples/sec)</div>
+<pre><code>rate(prometheus_tsdb_head_samples_appended_total[5m])</code></pre>
+                    </div>
+
+                    <div class="config-block">
+                        <div class="config-title">Step 2 — Estimate monthly volume (GB/month)</div>
+<pre><code>rate(prometheus_tsdb_head_samples_appended_total[5m])
+  * 25      # estimated bytes/sample
+  * 86400   # seconds/day
+  * 30      # days/month
+  / 1024 / 1024 / 1024</code></pre>
+                    </div>
+
+                    <div class="sizing-bytes-table">
+                        <div class="sizing-bytes-row sizing-bytes-head">
+                            <span>Environment</span><span>Bytes/sample</span>
+                        </div>
+                        <div class="sizing-bytes-row">
+                            <span>Low-cardinality infra</span><span class="badge-range">5–15 B</span>
+                        </div>
+                        <div class="sizing-bytes-row">
+                            <span>Standard production</span><span class="badge-range badge-range--mid">15–30 B</span>
+                        </div>
+                        <div class="sizing-bytes-row">
+                            <span>Kubernetes / high-cardinality</span><span class="badge-range badge-range--high">30–60 B</span>
+                        </div>
+                    </div>
+
+                    <div class="sizing-example">
+                        <span class="sizing-example-label">Example</span>
+                        <p>If Prometheus ingests <strong>200,000 samples/sec</strong> at 25 B/sample:</p>
+                        <p class="sizing-result">200K × 25 × 86400 × 30 ≈ <strong>12.9 TB/month</strong></p>
+                    </div>
+
+                    <div class="info-box" style="margin-top: 1rem;">
+                        <strong>Tip:</strong> For safer planning, calculate a range — optimistic (10 B), realistic (25 B), worst-case (50 B).
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: Calculator -->
+        <section id="calculator" class="section">
+            <div class="section-header">
+                <h1>Cost Comparison</h1>
+                <p class="subtitle">Compare monthly costs between Elastic Serverless, Amazon Managed Prometheus, and Grafana Cloud</p>
+            </div>
+
+            <div class="card" style="border-left:4px solid #c4362a;background:#fff0ee;color:#8b1c14;padding:1rem 1.25rem;margin-bottom:1.5rem;font-weight:600;font-size:1rem;">
+                ⚠️ Work in Progress — This cost comparison tool is still WIP. DO NOT USE just yet.
+            </div>
+
+            <div class="card cost-calc-card">
+                <div class="cost-calc-inputs">
+                    <h2>Your Prometheus Volume</h2>
+                    <p class="cost-calc-hint">Enter one or both metrics — values are used to compute costs across all three platforms.</p>
+
+                    <div class="cost-inputs-row">
+                        <div class="calc-input-group">
+                            <label for="costSamplesPerSec">
+                                Samples / second
+                                <span class="input-badge">AMP &amp; Elastic</span>
+                            </label>
+                            <input type="number" id="costSamplesPerSec" placeholder="e.g. 100000" min="0" oninput="runCostCalc()">
+                            <small>From <code>rate(prometheus_tsdb_head_samples_appended_total[5m])</code></small>
+                        </div>
+
+                        <div class="cost-inputs-divider">or</div>
+
+                        <div class="calc-input-group">
+                            <label for="costActiveSeries">
+                                Active Series
+                                <span class="input-badge">Grafana &amp; Elastic</span>
+                            </label>
+                            <input type="number" id="costActiveSeries" placeholder="e.g. 1000000" min="0" oninput="runCostCalc()">
+                            <small>From <code>prometheus_tsdb_head_series</code></small>
+                        </div>
+
+                        <div class="calc-input-group">
+                            <label for="costRetentionMonths">Retention (months)</label>
+                            <input type="number" id="costRetentionMonths" placeholder="3" min="1" max="60" value="3" oninput="runCostCalc()">
+                            <small>How many months to retain metrics data</small>
+                        </div>
+                    </div>
+
+                    <div class="calc-actions">
+                        <button class="btn-secondary" onclick="resetCostCalc()">Reset</button>
+                    </div>
+                </div>
+
+                <div id="costResults" class="cost-results hidden">
+                    <div class="cost-results-header">
+                        <h3>Monthly Cost Estimate</h3>
+                        <span class="cost-disclaimer-inline">Prices as of 2025 &mdash; indicative only, verify on vendor sites</span>
+                    </div>
+
+                    <div class="cost-cards-grid">
+                        <!-- Elastic Serverless -->
+                        <div class="cost-vendor-card cost-vendor-elastic">
+                            <div class="cost-vendor-header">
+                                <img src="img/elastic-logo.png" alt="Elastic" width="24" height="24">
+                                <span class="cost-vendor-name">Elastic Serverless</span>
+                            </div>
+                            <div class="cost-vendor-price" id="costElastic">—</div>
+                            <div class="cost-vendor-unit">/ month</div>
+                            <div class="cost-vendor-breakdown" id="costElasticBreakdown"></div>
+                            <div class="cost-vendor-model">
+                                <strong>Pricing model:</strong> $0.09/GB ingested + $0.019/GB stored/month
+                            </div>
+                        </div>
+
+                        <!-- Amazon Managed Prometheus -->
+                        <div class="cost-vendor-card cost-vendor-amp">
+                            <div class="cost-vendor-header">
+                                <svg viewBox="0 0 40 40" width="24" height="24" fill="none"><rect width="40" height="40" rx="6" fill="#FF9900"/><text x="20" y="27" text-anchor="middle" font-size="18" font-family="Arial" font-weight="bold" fill="white">λ</text></svg>
+                                <span class="cost-vendor-name">Amazon Managed Prometheus</span>
+                            </div>
+                            <div class="cost-vendor-price" id="costAMP">—</div>
+                            <div class="cost-vendor-unit">/ month</div>
+                            <div class="cost-vendor-breakdown" id="costAMPBreakdown"></div>
+                            <div class="cost-vendor-model">
+                                <strong>Pricing model:</strong> $0.90 / $0.35 / $0.16 per 10M samples ingested (tiered) + $0.03/GB stored/month (≈30 B/sample)
+                            </div>
+                        </div>
+
+                        <!-- Grafana Cloud -->
+                        <div class="cost-vendor-card cost-vendor-grafana">
+                            <div class="cost-vendor-header">
+                                <svg viewBox="0 0 40 40" width="24" height="24" fill="none"><rect width="40" height="40" rx="6" fill="#F46800"/><circle cx="20" cy="20" r="10" stroke="white" stroke-width="2.5" fill="none"/><circle cx="20" cy="20" r="3" fill="white"/></svg>
+                                <span class="cost-vendor-name">Grafana Cloud</span>
+                            </div>
+                            <div class="cost-vendor-price" id="costGrafana">—</div>
+                            <div class="cost-vendor-unit">/ month</div>
+                            <div class="cost-vendor-breakdown" id="costGrafanaBreakdown"></div>
+                            <div class="cost-vendor-model">
+                                <strong>Pricing model:</strong> $8 / 1K active series/month (first 10K free)
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cost-disclaimer">
+                        &#9432; These are estimates based on public list prices. Actual costs vary with discounts, tiers, query volume, and configuration. Always validate with vendor pricing pages before committing.
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Zoom modal for the migration-plan screenshot -->
+    <div class="zoom-modal hidden" id="zoomModal" aria-hidden="true">
+        <button class="zoom-close" id="zoomClose" aria-label="Close zoom">&times;</button>
+        <div class="zoom-content" id="zoomContent"></div>
+    </div>
+
+    <!-- Code expand modal -->
+    <div id="codeModal" class="hidden" aria-hidden="true">
+        <div class="code-modal-window">
+            <div class="code-modal-header">
+                <span class="code-modal-title" id="codeModalTitle"></span>
+                <div class="code-modal-actions">
+                    <button class="code-action-btn" id="codeModalCopy" aria-label="Copy code" title="Copy to clipboard">
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="5" y="5" width="9" height="9" rx="1.5"/>
+                            <path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/>
+                        </svg>
+                    </button>
+                    <button class="code-modal-close" id="codeModalClose" aria-label="Close">&#x2715;</button>
+                </div>
+            </div>
+            <pre class="code-modal-pre"><code id="codeModalContent"></code></pre>
+        </div>
+    </div>
+
+    <!-- Definition modal (shared by arch + term clickables) -->
+    <div id="defModal" class="def-modal hidden" aria-hidden="true">
+        <div class="def-modal-window">
+            <div class="def-modal-header">
+                <span class="def-modal-title" id="defModalTitle"></span>
+                <button class="def-modal-close" id="defModalClose" aria-label="Close">&#x2715;</button>
+            </div>
+            <div class="def-modal-body" id="defModalBody"></div>
+        </div>
+    </div>
+
+    <!-- Slide mode container -->
+    <div id="slideContainer" class="slide-container hidden">
+        <div class="slide-chrome">
+            <div class="slide-logo"><img src="img/elastic-logo.png" alt="Elastic" width="28" height="28"><span>elastic</span></div>
+            <div class="slide-counter" id="slideCounter">01 / 09</div>
+        </div>
+        <div class="slide-viewport" id="slideViewport"></div>
+        <button class="slide-nav-btn slide-nav-prev" id="slidePrev" aria-label="Previous slide">&#8249;</button>
+        <button class="slide-nav-btn slide-nav-next" id="slideNext" aria-label="Next slide">&#8250;</button>
+        <button class="slide-exit-btn" id="slideExit" aria-label="Exit presentation">&#x2715;</button>
+    </div>
+
+    <script src="js/app.js?v=12"></script>
+</body>
+</html>
