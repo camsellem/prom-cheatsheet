@@ -160,12 +160,11 @@ const PRICING = {
     // Elastic Serverless for Observability
     // Ingest: $0.09 per GB ingested
     // Storage: $0.019 per GB stored per month
-    // Assumption: ~25 bytes/sample on the wire, ~2 bytes/sample on disk (TSDS compression)
+    // Assumption: ~30 bytes/sample (consistent estimate used for both ingest and storage)
     elastic: {
         ingestPerGB: 0.09,
         storagePerGBMonth: 0.019,
-        bytesPerSampleWire: 25,     // ~25 bytes/sample on the wire (remote write protobuf)
-        bytesPerSampleStored: 2,    // ~2 bytes/sample after TSDS compression on disk
+        bytesPerSample: 30,
     },
     // Amazon Managed Prometheus — tiered ingest per 10M samples
     // Tier 1: first 2B samples/month  → $0.90 per 10M
@@ -232,11 +231,11 @@ function runCostCalc() {
     const samplesPerMonth = effectiveSPS * secondsPerMonth;
 
     // ── Elastic Serverless ──────────────────────────────────────────────
-    // Ingest cost: based on wire bytes (protobuf payload)
-    const elasticIngestGB    = (samplesPerMonth * PRICING.elastic.bytesPerSampleWire) / 1e9;
+    // Ingest cost: GB ingested = samples/month × 30 B/sample
+    const elasticIngestGB    = (samplesPerMonth * PRICING.elastic.bytesPerSample) / 1e9;
     const elasticIngestCost  = elasticIngestGB * PRICING.elastic.ingestPerGB;
-    // Storage cost: based on compressed on-disk size × retention
-    const elasticStorageGB   = (samplesPerMonth * PRICING.elastic.bytesPerSampleStored) / 1e9 * retentionMonths;
+    // Storage cost: total stored at steady state = monthly volume × retention months
+    const elasticStorageGB   = elasticIngestGB * retentionMonths;
     const elasticStorageCost = elasticStorageGB * PRICING.elastic.storagePerGBMonth;
     const elasticTotal       = elasticIngestCost + elasticStorageCost;
 
@@ -261,7 +260,7 @@ function runCostCalc() {
 
     document.getElementById('costElasticBreakdown').innerHTML =
         `Ingest: ${fmtCurrency(elasticIngestCost)} &nbsp;·&nbsp; Storage: ${fmtCurrency(elasticStorageCost)}<br>` +
-        `<small>${elasticIngestGB.toFixed(1)} GB ingest/mo · ${elasticStorageGB.toFixed(1)} GB stored</small>`;
+        `<small>${elasticIngestGB.toFixed(1)} GB ingest/mo · ${elasticStorageGB.toFixed(1)} GB stored (≈30 B/sample)</small>`;
 
     document.getElementById('costAMPBreakdown').innerHTML =
         `Ingest: ${fmtCurrency(ampIngestCost)} &nbsp;·&nbsp; Storage: ${fmtCurrency(ampStorageCost)}<br>` +
