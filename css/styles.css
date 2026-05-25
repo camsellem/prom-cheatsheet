@@ -1870,6 +1870,7 @@ code {
         margin-left: 0;
         padding: 1.5rem 1rem;
     }
+    
 
     .prometheus-backends-grid {
         grid-template-columns: 1fr;
