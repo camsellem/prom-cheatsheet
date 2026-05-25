@@ -124,6 +124,14 @@ const TERM_DEFINITIONS = {
     scrape: {
         title: 'Scrape Interval',
         text: 'How often Prometheus pulls metrics from a target (default 15s&ndash;60s). It determines the temporal resolution of your data and how many samples are collected per minute.'
+    },
+    rangevector: {
+        title: 'Range Vector',
+        text: 'A set of time series containing a range of data points over time. In PromQL, a range vector is created by appending a time duration in square brackets to a selector &mdash; e.g. <code>http_requests_total[5m]</code> returns the samples from the last 5 minutes for each matching series. Functions like <code>rate()</code>, <code>increase()</code>, and <code>avg_over_time()</code> require a range vector as input.'
+    },
+    instantvector: {
+        title: 'Instant Vector',
+        text: 'A set of time series containing a single sample for each series, all sharing the same timestamp. In PromQL, a bare metric name like <code>http_requests_total</code> returns an instant vector &mdash; one current value per matching series. Most arithmetic, comparison, and aggregation operators work on instant vectors.'
     }
 };
 
