@@ -930,8 +930,8 @@ code {
     border-color: var(--pink);
 }
 
-/* === Ecosystem === */
-.ecosystem-grid {
+/* === Prometheus Compatible Backends === */
+.prometheus-backends-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 1.25rem;
@@ -1871,7 +1871,7 @@ code {
         padding: 1.5rem 1rem;
     }
 
-    .ecosystem-grid {
+    .prometheus-backends-grid {
         grid-template-columns: 1fr;
     }
 
