@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Prometheus Enablement | Elastic</title>
-    <link rel="stylesheet" href="css/styles.css?v=19">
+    <link rel="stylesheet" href="css/styles.css?v=22">
 </head>
 <body>
     <nav id="sidebar">
@@ -36,14 +36,19 @@
                 <ul>
                     <li><a href="#remote-write" class="nav-link">Remote Write to Elastic</a></li>
                     <li><a href="#promql-support" class="nav-link">PromQL Support</a></li>
-                    <li><a href="#migration-plan" class="nav-link">Migration Plan</a></li>
                 </ul>
             </li>
             <li class="nav-section">
-                <span class="section-title">Sizing</span>
+                <span class="section-title">Migration</span>
                 <ul>
-                    <li><a href="#how-to-size" class="nav-link">How to Size</a></li>
-                    <!-- <li><a href="#calculator" class="nav-link">Calculator</a></li> -->
+                    <li><a href="#traffic-estimation" class="nav-link">Traffic Estimation</a></li>
+                    <li><a href="#migration-plan" class="nav-link">Simplified Migration Plan</a></li>
+                </ul>
+            </li>
+            <li class="nav-section">
+                <span class="section-title">Additional Resources</span>
+                <ul>
+                    <li><a href="#additional-resources" class="nav-link">Documentation &amp; Workshop</a></li>
                 </ul>
             </li>
         </ul>
@@ -767,96 +772,25 @@ GET _prometheus/api/v1/query_range
             </div>
         </section>
 
-        <!-- SECTION: Migration Plan -->
-        <section id="migration-plan" class="section">
+        <!-- SECTION: Traffic Estimation -->
+        <section id="traffic-estimation" class="section">
             <div class="section-header">
-                <h1>Simplified Migration Plan</h1>
-                <p class="subtitle">Three steps to start using Elastic as your Prometheus metrics backend</p>
-            </div>
-
-            <div class="migration-steps">
-                <div class="card migration-step">
-                    <div class="pattern-header">
-                        <div class="pattern-number">1</div>
-                        <h2>Update <code>remote_write</code></h2>
-                    </div>
-                    <p>Add Elastic as a target in your Prometheus <code>remote_write</code> config. Prometheus supports <strong>multiple <code>remote_write</code> blocks</strong>, so you can fan out to Elastic and your existing backend simultaneously &mdash; perfect for a safe, side-by-side rollout.</p>
-                    <div class="config-block">
-                        <div class="config-title">prometheus.yml</div>
-<pre><code>remote_write:
-  # Existing Prometheus instance — kept during migration
-  - url: 'https://mimir.internal/api/v1/push'
-
-  # New: Elastic Prometheus remote_write endpoint
-  - url: 'https://&lt;your-cluster&gt;.es.io/_prometheus/remote_write'
-    authorization:
-      type: ApiKey
-      credentials: '&lt;ELASTIC_API_KEY&gt;'
-    write_relabel_configs:
-      - source_labels: [__name__]
-        regex: '.+'
-        action: keep</code></pre>
-                    </div>
-                    <div class="info-box">
-                        <strong>Tip:</strong> Run both endpoints in parallel for a few days and compare query results before cutting over.
-                    </div>
-                </div>
-
-                <div class="card migration-step">
-                    <div class="pattern-header">
-                        <div class="pattern-number">2</div>
-                        <h2>Repoint your data source</h2>
-                    </div>
-                    <p>Update the URL of your existing <strong>Grafana Prometheus datasource</strong> to point at the Elastic Prometheus-compatible endpoint. No dashboard changes required &mdash; all existing PromQL queries keep working.</p>
-                    <figure class="zoomable-figure" data-zoom-title="Grafana datasource &mdash; Elastic Prometheus endpoint">
-                        <svg viewBox="0 0 600 360" class="datasource-mock" role="img" aria-label="Grafana datasource configuration mockup">
-                            <rect x="0" y="0" width="600" height="360" rx="10" fill="#0f1727"/>
-                            <rect x="0" y="0" width="600" height="44" fill="#181f33"/>
-                            <circle cx="20" cy="22" r="6" fill="#F04E98"/>
-                            <text x="36" y="27" fill="#fff" font-family="Inter, sans-serif" font-size="13" font-weight="700">Grafana &middot; Data sources &middot; Prometheus</text>
-                            <text x="24" y="78" fill="#9aa4bb" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.5">NAME</text>
-                            <rect x="24" y="86" width="552" height="32" rx="4" fill="#1b2438" stroke="#2c3854"/>
-                            <text x="36" y="106" fill="#dbe1f0" font-family="Space Mono, monospace" font-size="12">prometheus-elastic</text>
-                            <text x="24" y="148" fill="#9aa4bb" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.5">HTTP URL</text>
-                            <rect x="24" y="156" width="552" height="32" rx="4" fill="#1b2438" stroke="#0B64DD" stroke-width="2"/>
-                            <text x="36" y="176" fill="#45A8FF" font-family="Space Mono, monospace" font-size="12">https://&lt;your-cluster&gt;.es.io/_prometheus</text>
-                            <text x="24" y="218" fill="#9aa4bb" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.5">AUTH</text>
-                            <rect x="24" y="226" width="270" height="32" rx="4" fill="#1b2438" stroke="#2c3854"/>
-                            <text x="36" y="246" fill="#dbe1f0" font-family="Space Mono, monospace" font-size="12">Authorization: ApiKey ****</text>
-                            <rect x="304" y="226" width="272" height="32" rx="4" fill="#1b2438" stroke="#2c3854"/>
-                            <text x="316" y="246" fill="#dbe1f0" font-family="Space Mono, monospace" font-size="12">Skip TLS verify: off</text>
-                            <rect x="24" y="294" width="120" height="34" rx="6" fill="#02BCB7"/>
-                            <text x="84" y="316" text-anchor="middle" fill="#101C3F" font-family="Inter, sans-serif" font-size="13" font-weight="700">Save &amp; test</text>
-                            <text x="160" y="316" fill="#48EFCF" font-family="Inter, sans-serif" font-size="12" font-weight="600">&#10003; Data source is working</text>
-                        </svg>
-                        <figcaption class="zoom-hint">Click to zoom</figcaption>
-                    </figure>
-                </div>
-
-                <div class="card migration-step">
-                    <div class="pattern-header">
-                        <div class="pattern-number">3</div>
-                        <h2>Build with Kibana + ES|QL</h2>
-                    </div>
-                    <p>This is the long-term step. Once data is flowing into Elastic, teams can start building new dashboards and explorations directly in <strong>Kibana</strong>, using <strong>ES|QL</strong> (with the <code>PROMQL</code> command for compatibility) and <strong>Lens</strong>.</p>
-                    <ul class="promql-bullets">
-                        <li><strong>Keep what works</strong> &mdash; existing Grafana + PromQL dashboards continue running unchanged</li>
-                        <li><strong>Mix metrics with logs &amp; traces</strong> &mdash; ES|QL queries can span all signal types in one pipeline</li>
-                        <li><strong>Lens for non-PromQL users</strong> &mdash; drag-and-drop visualizations over the same metrics data</li>
-                        <li><strong>Higher cardinality, longer retention</strong> &mdash; ask questions that were previously too expensive on Prometheus</li>
-                    </ul>
-                    <div class="info-box">
-                        <strong>Outcome:</strong> A unified observability surface where Prometheus, logs, and traces all live in one place, with no forced migration of existing tooling.
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- SECTION: How to Size -->
-        <section id="how-to-size" class="section">
-            <div class="section-header">
-                <h1>How to Size</h1>
+                <h1>Traffic Estimation</h1>
                 <p class="subtitle">Estimate your monthly Remote Write volume before migrating to Elastic</p>
+            </div>
+
+            <div class="warning-card">
+                <div class="warning-card-icon">
+                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10 2.5 L17.5 16 H2.5 Z"/>
+                        <line x1="10" y1="8" x2="10" y2="11.5"/>
+                        <circle cx="10" cy="13.5" r="0.5" fill="currentColor" stroke="none"/>
+                    </svg>
+                </div>
+                <div>
+                    <strong>Estimation only &mdash; not a pricing proxy.</strong>
+                    The Remote Write traffic volume measured here reflects the data rate <em>leaving</em> Prometheus, not the volume actually ingested and indexed in Elasticsearch. Elastic applies server-side compression, TSDS deduplication, and rollup — meaning actual storage consumption in Elastic can vary significantly. Use these numbers as an order-of-magnitude indicator when planning capacity, not as direct input to an Elastic pricing model.
+                </div>
             </div>
 
             <div class="card">
@@ -954,6 +888,150 @@ GET _prometheus/api/v1/query_range
                         <strong>Tip:</strong> For safer planning, calculate a range — optimistic (10 B), realistic (25 B), worst-case (50 B).
                     </div>
                 </div>
+            </div>
+        </section>
+
+        <!-- SECTION: Migration Plan -->
+        <section id="migration-plan" class="section">
+            <div class="section-header">
+                <h1>Simplified Migration Plan</h1>
+                <p class="subtitle">Three steps to start using Elastic as your Prometheus metrics backend</p>
+            </div>
+
+            <div class="migration-steps">
+                <div class="card migration-step">
+                    <div class="pattern-header">
+                        <div class="pattern-number">1</div>
+                        <h2>Update <code>remote_write</code></h2>
+                    </div>
+                    <p>Add Elastic as a target in your Prometheus <code>remote_write</code> config. Prometheus supports <strong>multiple <code>remote_write</code> blocks</strong>, so you can fan out to Elastic and your existing backend simultaneously &mdash; perfect for a safe, side-by-side rollout.</p>
+                    <div class="config-block">
+                        <div class="config-title">prometheus.yml</div>
+<pre><code>remote_write:
+  # Existing Prometheus instance — kept during migration
+  - url: 'https://mimir.internal/api/v1/push'
+
+  # New: Elastic Prometheus remote_write endpoint
+  - url: 'https://&lt;your-cluster&gt;.es.io/_prometheus/remote_write'
+    authorization:
+      type: ApiKey
+      credentials: '&lt;ELASTIC_API_KEY&gt;'
+    write_relabel_configs:
+      - source_labels: [__name__]
+        regex: '.+'
+        action: keep</code></pre>
+                    </div>
+                    <div class="info-box">
+                        <strong>Tip:</strong> Run both endpoints in parallel for a few days and compare query results before cutting over.
+                    </div>
+                </div>
+
+                <div class="card migration-step">
+                    <div class="pattern-header">
+                        <div class="pattern-number">2</div>
+                        <h2>Repoint your data source</h2>
+                    </div>
+                    <p>Update the URL of your existing <strong>Grafana Prometheus datasource</strong> to point at the Elastic Prometheus-compatible endpoint. No dashboard changes required &mdash; all existing PromQL queries keep working.</p>
+                    <figure class="zoomable-figure" data-zoom-title="Grafana datasource &mdash; Elastic Prometheus endpoint">
+                        <svg viewBox="0 0 600 360" class="datasource-mock" role="img" aria-label="Grafana datasource configuration mockup">
+                            <rect x="0" y="0" width="600" height="360" rx="10" fill="#0f1727"/>
+                            <rect x="0" y="0" width="600" height="44" fill="#181f33"/>
+                            <circle cx="20" cy="22" r="6" fill="#F04E98"/>
+                            <text x="36" y="27" fill="#fff" font-family="Inter, sans-serif" font-size="13" font-weight="700">Grafana &middot; Data sources &middot; Prometheus</text>
+                            <text x="24" y="78" fill="#9aa4bb" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.5">NAME</text>
+                            <rect x="24" y="86" width="552" height="32" rx="4" fill="#1b2438" stroke="#2c3854"/>
+                            <text x="36" y="106" fill="#dbe1f0" font-family="Space Mono, monospace" font-size="12">prometheus-elastic</text>
+                            <text x="24" y="148" fill="#9aa4bb" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.5">HTTP URL</text>
+                            <rect x="24" y="156" width="552" height="32" rx="4" fill="#1b2438" stroke="#0B64DD" stroke-width="2"/>
+                            <text x="36" y="176" fill="#45A8FF" font-family="Space Mono, monospace" font-size="12">https://&lt;your-cluster&gt;.es.io/_prometheus</text>
+                            <text x="24" y="218" fill="#9aa4bb" font-family="Inter, sans-serif" font-size="11" font-weight="600" letter-spacing="0.5">AUTH</text>
+                            <rect x="24" y="226" width="270" height="32" rx="4" fill="#1b2438" stroke="#2c3854"/>
+                            <text x="36" y="246" fill="#dbe1f0" font-family="Space Mono, monospace" font-size="12">Authorization: ApiKey ****</text>
+                            <rect x="304" y="226" width="272" height="32" rx="4" fill="#1b2438" stroke="#2c3854"/>
+                            <text x="316" y="246" fill="#dbe1f0" font-family="Space Mono, monospace" font-size="12">Skip TLS verify: off</text>
+                            <rect x="24" y="294" width="120" height="34" rx="6" fill="#02BCB7"/>
+                            <text x="84" y="316" text-anchor="middle" fill="#101C3F" font-family="Inter, sans-serif" font-size="13" font-weight="700">Save &amp; test</text>
+                            <text x="160" y="316" fill="#48EFCF" font-family="Inter, sans-serif" font-size="12" font-weight="600">&#10003; Data source is working</text>
+                        </svg>
+                        <figcaption class="zoom-hint">Click to zoom</figcaption>
+                    </figure>
+                </div>
+
+                <div class="card migration-step">
+                    <div class="pattern-header">
+                        <div class="pattern-number">3</div>
+                        <h2>Build with Kibana + ES|QL</h2>
+                    </div>
+                    <p>This is the long-term step. Once data is flowing into Elastic, teams can start building new dashboards and explorations directly in <strong>Kibana</strong>, using <strong>ES|QL</strong> (with the <code>PROMQL</code> command for compatibility) and <strong>Lens</strong>.</p>
+                    <ul class="promql-bullets">
+                        <li><strong>Keep what works</strong> &mdash; existing Grafana + PromQL dashboards continue running unchanged</li>
+                        <li><strong>Mix metrics with logs &amp; traces</strong> &mdash; ES|QL queries can span all signal types in one pipeline</li>
+                        <li><strong>Lens for non-PromQL users</strong> &mdash; drag-and-drop visualizations over the same metrics data</li>
+                        <li><strong>Higher cardinality, longer retention</strong> &mdash; ask questions that were previously too expensive on Prometheus</li>
+                    </ul>
+                    <div class="info-box">
+                        <strong>Outcome:</strong> A unified observability surface where Prometheus, logs, and traces all live in one place, with no forced migration of existing tooling.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: Additional Resources -->
+        <section id="additional-resources" class="section">
+            <div class="section-header">
+                <h1>Additional Resources</h1>
+                <p class="subtitle">Official documentation and hands-on learning to go further with Prometheus on Elastic</p>
+            </div>
+
+            <!-- Hands-on workshop — featured card -->
+            <div class="card" style="border-color: var(--teal); margin-bottom: 2rem;">
+                <div style="display:flex; align-items:center; gap:1rem; margin-bottom:0.75rem;">
+                    <svg width="36" height="36" viewBox="0 0 36 36" fill="none" style="flex-shrink:0">
+                        <rect width="36" height="36" rx="8" fill="rgba(2,188,183,0.15)"/>
+                        <path d="M10 18 L16 24 L26 12" stroke="#02BCB7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <div>
+                        <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:var(--teal);font-family:'Space Grotesk',sans-serif;">Hands-on Workshop</div>
+                        <h2 style="margin:0.2rem 0 0;">Prometheus &amp; Elastic — Interactive Lab</h2>
+                    </div>
+                </div>
+                <p>Step-by-step guided lab: ingest Prometheus metrics into Elastic, query with PromQL and ES|QL, and use Prometheus API.</p>
+                <a href="https://play.instruqt.com/manage/elastic/tracks/prom-elastic-workshop" target="_blank" rel="noopener"
+                   style="display:inline-flex;align-items:center;gap:0.5rem;margin-top:0.75rem;padding:0.55rem 1.1rem;background:var(--teal);color:#101C3F;border-radius:6px;font-weight:700;font-size:0.88rem;font-family:'Inter',sans-serif;text-decoration:none;transition:opacity 0.15s;">
+                    Launch Workshop
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 7h8M8 4l3 3-3 3"/>
+                    </svg>
+                </a>
+            </div>
+
+            <!-- Doc links grid -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem;">
+
+                <a href="https://www.elastic.co/docs/reference/query-languages/esql/commands/promql" target="_blank" rel="noopener" class="resource-link-card">
+                    <div class="resource-link-tag">ES|QL</div>
+                    <div class="resource-link-title">ES|QL PROMQL command</div>
+                    <div class="resource-link-desc">Run PromQL expressions natively inside ES|QL pipelines — combine Prometheus query syntax with ES|QL transformations.</div>
+                </a>
+
+                <a href="https://www.elastic.co/docs/reference/query-languages/promql/promql-http-api" target="_blank" rel="noopener" class="resource-link-card">
+                    <div class="resource-link-tag">PromQL</div>
+                    <div class="resource-link-title">PromQL HTTP API</div>
+                    <div class="resource-link-desc">Reference for Elasticsearch's Prometheus-compatible HTTP query API — instant queries, range queries, and metadata endpoints.</div>
+                </a>
+
+                <a href="https://www.elastic.co/docs/manage-data/data-store/data-streams/tsds-ingest-prometheus-remote-write" target="_blank" rel="noopener" class="resource-link-card">
+                    <div class="resource-link-tag">Ingestion</div>
+                    <div class="resource-link-title">Prometheus Remote Write Endpoint</div>
+                    <div class="resource-link-desc">How to configure Prometheus <code>remote_write</code> to send metrics directly into Elasticsearch using the native remote write endpoint.</div>
+                </a>
+
+                <a href="https://www.elastic.co/docs/manage-data/data-store/data-streams/time-series-data-stream-tsds" target="_blank" rel="noopener" class="resource-link-card">
+                    <div class="resource-link-tag">Data Management</div>
+                    <div class="resource-link-title">Time Series Data Streams (TSDS)</div>
+                    <div class="resource-link-desc">Elasticsearch's TSDS enables efficient storage and querying of time series data with automatic compression and rollup.</div>
+                </a>
+
             </div>
         </section>
 

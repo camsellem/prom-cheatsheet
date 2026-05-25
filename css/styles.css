@@ -716,6 +716,27 @@ body {
     color: var(--text-dim);
 }
 
+.warning-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.9rem;
+    background: rgba(254, 197, 20, 0.07);
+    border: 1px solid rgba(254, 197, 20, 0.35);
+    border-left: 3px solid var(--warning);
+    border-radius: 8px;
+    padding: 1rem 1.25rem;
+    font-size: 0.88rem;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-bottom: 1.5rem;
+}
+
+.warning-card-icon {
+    color: var(--warning);
+    flex-shrink: 0;
+    margin-top: 0.05rem;
+}
+
 .example-box {
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid var(--border);
@@ -2240,4 +2261,45 @@ body.slide-mode #codeModal {
 .slide-frame .ingest-patterns-grid,
 .slide-frame .sizing-options-grid {
     gap: 24px;
+}
+
+/* === Additional Resources === */
+.resource-link-card {
+    display: block;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+    text-decoration: none;
+    transition: border-color 0.2s, transform 0.15s;
+}
+
+.resource-link-card:hover {
+    border-color: var(--teal);
+    transform: translateY(-2px);
+}
+
+.resource-link-tag {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--teal);
+    font-family: 'Space Grotesk', sans-serif;
+    margin-bottom: 0.5rem;
+}
+
+.resource-link-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--teal);
+    margin-bottom: 0.4rem;
+    font-family: 'Inter', sans-serif;
+}
+
+.resource-link-desc {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    line-height: 1.55;
 }
